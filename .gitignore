@@ -1,0 +1,17 @@
+# Data (never committed)
+data/
+
+# Model checkpoints
+checkpoints/
+*.pt
+*.pth
+*.ckpt
+
+# Secrets
+.env
+
+# Python, notebooks, OS
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+.DS_Store
