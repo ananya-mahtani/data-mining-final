@@ -1,0 +1,54 @@
+{
+  "songs": {
+    "train": 1591,
+    "val": 376,
+    "test": 359
+  },
+  "baseline_median": 8.3054838180542,
+  "baseline_mae": {
+    "val": 1.8926386833190918,
+    "test": 1.8866053819656372
+  },
+  "model_a_mae": {
+    "train": 1.66917884349823,
+    "val": 1.6741018295288086,
+    "test": 1.769699215888977
+  },
+  "chosen": {
+    "weight_decay": 0.0001,
+    "val_mae": 1.6741018295288086,
+    "best_epoch": 160
+  },
+  "tried": [
+    {
+      "weight_decay": 0.0001,
+      "val_mae": 1.6741018295288086,
+      "best_epoch": 160
+    },
+    {
+      "weight_decay": 0.001,
+      "val_mae": 1.6741077899932861,
+      "best_epoch": 160
+    },
+    {
+      "weight_decay": 0.01,
+      "val_mae": 1.6741654872894287,
+      "best_epoch": 160
+    },
+    {
+      "weight_decay": 0.1,
+      "val_mae": 1.6747418642044067,
+      "best_epoch": 160
+    },
+    {
+      "weight_decay": 1.0,
+      "val_mae": 1.6802300214767456,
+      "best_epoch": 160
+    },
+    {
+      "weight_decay": 10.0,
+      "val_mae": 1.7493457794189453,
+      "best_epoch": 2990
+    }
+  ]
+}

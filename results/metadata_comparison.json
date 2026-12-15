@@ -1,0 +1,37 @@
+{
+  "versions": [
+    {
+      "version": "all metadata",
+      "metadata_columns": 140,
+      "weight_decay": 0.0001,
+      "val_mae": 1.5041491985321045
+    },
+    {
+      "version": "no key, rare genres merged",
+      "metadata_columns": 128,
+      "weight_decay": 0.0001,
+      "val_mae": 1.4989582300186157
+    },
+    {
+      "version": "not already in the audio",
+      "metadata_columns": 120,
+      "weight_decay": 0.0001,
+      "val_mae": 1.494993805885315
+    },
+    {
+      "version": "year, genre, explicit",
+      "metadata_columns": 116,
+      "weight_decay": 0.0001,
+      "val_mae": 1.5003864765167236
+    }
+  ],
+  "winner": "not already in the audio",
+  "winner_test_mae": 1.6210778951644897,
+  "gain_over_all_metadata": {
+    "mae": 0.0020380953792482615,
+    "ci95": [
+      -0.008549460722133518,
+      0.012599806278012693
+    ]
+  }
+}

@@ -27,7 +27,7 @@ import requests
 ROOT = Path(__file__).resolve().parents[1]
 DEEZER = "https://api.deezer.com"
 LASTFM = "https://ws.audioscrobbler.com/2.0/"
-MIN_TITLE, MIN_ARTIST = 0.80, 0.75
+MIN_TITLE, MIN_ARTIST = 0.90, 0.75
 SAVE_EVERY = 20  # seconds
 
 COLUMNS = [
@@ -37,6 +37,8 @@ COLUMNS = [
     "lastfm_status", "lastfm_query", "playcount", "listeners",
 ]
 
+# Song IDs, and so the random sample, depend on these rules: changing them
+# reshuffles the sample. Put looser matching rules in title_similarity instead.
 # Labels that do not change which recording it is, so they are safe to remove.
 # "Live", "Remix", "Acoustic" etc. are different recordings and are kept.
 NOISE = (r"(?:\d{4}\s+)?(?:digital(?:ly)?\s+)?re-?master(?:ed)?\b.*|feat\b.*|ft\b.*|featuring\b.*|"
@@ -46,7 +48,9 @@ BRACKETS = re.compile(rf"\s*[\(\[]\s*(?:{NOISE})\s*[\)\]]", re.I)
 DASHED = re.compile(rf"\s+-\s+(?:{NOISE})\s*$", re.I)
 INLINE_FEAT = re.compile(r"\s+(?:feat\.|ft\.|featuring)\s.*$", re.I)
 VERSIONS = re.compile(
-    r"\b(live|remix|acoustic|karaoke|instrumental|cover|tribute|sped up|slowed|nightcore|demo|unplugged)\b", re.I)
+    r"\b(live|ao vivo|en vivo|en directo|remix|acoustic|karaoke|instrumental|cover|tribute|sped up|slowed|"
+    r"nightcore|demo|unplugged)\b", re.I)
+LIVE = {"ao vivo", "en vivo", "en directo"}
 
 
 class ApiError(Exception):
@@ -70,6 +74,18 @@ def normalize(text):
     return " ".join(re.sub(r"[^\w\s]", " ", text.replace("'", "").replace("’", "")).split())
 
 
+def versions(title):
+    """Which kind of recording a title describes, e.g. {"live"}."""
+    return {"live" if v.lower() in LIVE else v.lower() for v in VERSIONS.findall(title)}
+
+
+def title_similarity(a, b):
+    """Compare titles without harmless labels, so "(Acoustic Version)" equals "- Acoustic"."""
+    a, b = (re.sub(r"[(\[]\d{4} - remaster(?:ed)?[)\]]", "", t, flags=re.I) for t in (a, b))
+    a, b = (re.sub(r"\bversion\b", "", clean_title(t), flags=re.I) for t in (a, b))
+    return similarity(a, b)
+
+
 def similarity(a, b):
     return SequenceMatcher(None, normalize(a), normalize(b)).ratio()
 
@@ -83,10 +99,11 @@ class Client:
         self.last = 0.0
 
     def get(self, url, params, retry_codes):
-        problem = ""
+        problem, wait = "", 0
         for attempt in range(self.retries):
             if attempt:
-                time.sleep(min(2 ** attempt, 30))
+                time.sleep(wait or min(2 ** attempt, 30))
+            wait = 0
             time.sleep(max(0.0, self.last + self.interval - time.monotonic()))
             self.last = time.monotonic()
             # Report only the error type: full messages can contain the API key.
@@ -100,6 +117,9 @@ class Client:
             code = error.get("code") if isinstance(error, dict) else error
             if response.status_code == 429 or response.status_code >= 500 or code in retry_codes:
                 problem = f"HTTP {response.status_code}, code {code}"
+                # Use the server's own wait time if it gives one, plus a little more each time.
+                asked = response.headers.get("Retry-After", "")
+                wait = int(asked) + 0.5 * attempt if asked.isdigit() else 0
                 continue
             return data, code
         raise ApiError(f"{self.name}: {problem}")
@@ -116,12 +136,12 @@ def deezer_get(client, path, **params):
 
 def best_match(candidates, artists, title):
     """Best candidate that is the same song and the same kind of version."""
-    wanted = {v.lower() for v in VERSIONS.findall(title)}
+    wanted = versions(title)
     best, best_key = None, None
     for c in candidates:
         name = c.get("title", "")
-        found = {v.lower() for v in VERSIONS.findall(name)}
-        title_score = similarity(clean_title(title), clean_title(name))
+        found = versions(name)
+        title_score = title_similarity(title, name)
         credit = c.get("artist", {}).get("name", "")
         artist_score = max(similarity(a, b) for a in artists for b in [credit, *credit.split(", ")])
         if title_score < MIN_TITLE or artist_score < MIN_ARTIST or wanted != found:
