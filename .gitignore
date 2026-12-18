@@ -1,5 +1,6 @@
-# Data (never committed)
-data/
+# Data (never committed), apart from the instructions for obtaining it
+data/*
+!data/README.md
 
 # Model checkpoints
 checkpoints/
