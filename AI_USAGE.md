@@ -15,7 +15,7 @@ I used Claude (Anthropic's Claude Code, model Claude Opus 5.5) as a coding and w
 - Chose the question, the data sources, the 2015 to 2022 filter, the targets (listeners and plays) and what to compare.
 - Spot-checked the data, for example finding that Deezer's release dates were often wrong.
 - Decided to change the metadata model's final layer to a fully connected hidden layer, and decided which results to report.
-- Wrote the README report myself. I used Claude's feedback and an edited version of my Algorithms section as a reference, and the wording is mine.
+- Wrote the Problem statement and Dataset sections of the README. Claude suggested edits to my Algorithms section and drafted parts of the Results section from my notes, which I then revised.
 
 ## How I checked its work
 
