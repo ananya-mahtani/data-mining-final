@@ -95,7 +95,7 @@ bash reproduce.sh
 
 Collecting the data takes several hours because of API rate limits. Extracting the CNN14 features takes about 50 minutes on a laptop, and each model then trains in a minute or two. Every step resumes where it stopped if it's interrupted. Test-set predictions and scores are saved in `results/`, and figures in `figures/`.
 
-**Where things are.**
+**Where things are:**
 
 | Folder | Contents |
 |---|---|
