@@ -72,3 +72,34 @@ Additionally, the models help most for the least and most popular songs. I split
 It’s also worth noting that the model was iterated from having a single linear layer as the final layer, to a fully connected hidden layer. When the metadata was added with only a single output neuron, every feature's effect simply added up, so the model couldn't learn combinations/interactions between features. Replacing it with a hidden layer of 64 neurons lowered the listeners error from 19.3% to 17.9%, and the plays error from 18.1% to 16.8%. The same hidden layer barely changed the spectrogram-only model (21.6% to 21.2%), so I kept that model's simpler output. This suggests the gain comes from combinations involving the metadata, not from the audio on its own.
 
 Ultimately, the results of my model suggest that the sound of a song does carry some signal about its popularity, but on its own it's small. Incorporating genre, release year, and other features of a song into the model helped more than the sound itself, which suggests that much of what drives a song's reach is outside the music.
+
+## Reproducing the results
+
+**Dependencies.** Python 3 and the packages in `requirements.txt`:
+
+```bash
+git clone https://github.com/ananya-mahtani/data-mining-final.git
+cd data-mining-final
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+**Data.** The data isn't in this repository. [data/README.md](data/README.md) explains how to get the Kaggle song list, a free Last.fm API key and the pretrained CNN14 weights, and what each step of the pipeline produces.
+
+**One command.** Once those are in place, this runs the whole analysis, from matching songs to training every model and making the figures:
+
+```bash
+bash reproduce.sh
+```
+
+Collecting the data takes several hours because of API rate limits. Extracting the CNN14 features takes about 50 minutes on a laptop, and each model then trains in a minute or two. Every step resumes where it stopped if it's interrupted. Test-set predictions and scores are saved in `results/`, and figures in `figures/`.
+
+**Where things are.**
+
+| Folder | Contents |
+|---|---|
+| `scripts/` | Data collection: matching to Deezer and Last.fm, release-year checks, downloading previews |
+| `src/` | Spectrograms, CNN14 features, the models (`train_model_a.py` for spectrograms only, `train_model_c.py` and `train_mlp_head.py` for spectrograms + metadata) and the figures |
+| `results/` | Scores and test-set predictions for every model |
+| `figures/` | The figures and tables in this README |
