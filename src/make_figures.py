@@ -4,7 +4,7 @@
     figures/predicted_vs_actual.png         test songs, predicted vs actual listeners
     figures/predicted_vs_actual_plays.png   the same for the model trained on plays
     figures/one_dance_spectrogram.png       Drake, "One Dance", for the example-row slide
-    figures/mae_by_quintile.png             spectrogram model vs the median baseline, by popularity fifth
+    figures/error_by_quintile.png           percentage error of both models and the baseline, by popularity fifth
 
 All figures share one editorial style (see make_target_figure.py for the listeners vs plays chart).
 
@@ -141,15 +141,15 @@ def one_song_spectrogram(songs, deezer_id="124603270", path="one_dance_spectrogr
     save(fig, path)
 
 
-def predicted_vs_actual(test, baseline, mae, baseline_mae, target="listeners", path="predicted_vs_actual.png"):
+def predicted_vs_actual(test, baseline, error, baseline_error, target="listeners", path="predicted_vs_actual.png"):
+    """Predicted vs actual on the log scale; tick labels show the matching raw counts."""
     actual, predicted = test[f"log_{target}"], test[f"predicted_log_{target}"]
     noun = {"listeners": "listeners", "playcount": "plays"}[target]
     fig, ax = plt.subplots(figsize=(7, 7))
     fig.subplots_adjust(left=0.12, right=0.97, top=0.85, bottom=0.1)
     header(fig, f"Predictions of {noun} bunch near the middle",
-           f"Spectrogram model on {len(test):,} held-out songs, log scale. MAE {mae:.2f} vs baseline "
-           f"{baseline_mae:.2f}:\ntypically off by ×{np.exp(mae):.1f}, vs ×{np.exp(baseline_mae):.1f} for always "
-           "guessing the median.")
+           f"Spectrogram model on {len(test):,} held-out songs. Relative error {error:.1%},\n"
+           f"vs {baseline_error:.1%} for always guessing the median. Axes are log scale, labeled in raw counts.")
     low, high = 0, np.ceil(max(actual.max(), predicted.max()))
     ax.plot([low, high], [low, high], color=MUTED, lw=1, ls=(0, (4, 3)), zorder=1)
     ax.text(high - 0.3, high - 0.75, "perfect prediction", color=MUTED, ha="right", fontsize=10 * PX,
@@ -167,43 +167,54 @@ def predicted_vs_actual(test, baseline, mae, baseline_mae, target="listeners", p
     ax.set_xlim(low, high), ax.set_ylim(low, high)
     ax.grid(color=GRIDLINE, lw=0.8), ax.set_axisbelow(True)
     ax.spines["bottom"].set_visible(False)
-    ax.set_xlabel(f"Actual {noun}")
-    ax.set_ylabel(f"Predicted {noun}")
+    ax.set_xlabel(f"Actual {noun} (log scale)")
+    ax.set_ylabel(f"Predicted {noun} (log scale)")
     save(fig, path)
 
 
-def mae_by_quintile(test, baseline):
-    test = test.assign(quintile=pd.qcut(test["log_listeners"], 5, labels=False))
+def percentage_error(actual, predicted):
+    """Relative error: sum|actual - predicted| / sum(actual), on the log values (= MAE / mean actual)."""
+    return float(np.abs(actual - predicted).sum() / np.sum(actual))
+
+
+def error_by_quintile(test, baseline, with_metadata):
+    """Percentage error by fifth of actual listeners: baseline, spectrograms, spectrograms + metadata."""
+    test = test.assign(quintile=pd.qcut(test["log_listeners"], 5, labels=False),
+                       metadata=with_metadata.set_index("deezer_id").loc[test["deezer_id"],
+                                                                         "predicted_log_listeners"].to_numpy())
     rows = []
     for q, group in test.groupby("quintile"):
-        lo, hi = group["log_listeners"].min(), group["log_listeners"].max()
+        lo, hi, y = group["log_listeners"].min(), group["log_listeners"].max(), group["log_listeners"]
         rows.append({"label": f"{['Lowest', '2nd', 'Middle', '4th', 'Highest'][q]} fifth\n"
                               f"{count_label(lo)}–{count_label(hi)}",
-                     "model": (group["predicted_log_listeners"] - group["log_listeners"]).abs().mean(),
-                     "baseline": (baseline - group["log_listeners"]).abs().mean(), "n": len(group)})
+                     "baseline": percentage_error(y, baseline),
+                     "spectrograms": percentage_error(y, group["predicted_log_listeners"]),
+                     "metadata": percentage_error(y, group["metadata"]), "n": len(group)})
     table = pd.DataFrame(rows)
     fig, ax = plt.subplots(figsize=(10, 5.2))
     fig.subplots_adjust(left=0.07, right=0.97, top=0.76, bottom=0.14)
-    header(fig, "Spectrograms beat the baseline at the extremes of popularity, not the middle",
-           f"Mean absolute error (log listeners) on {len(test):,} held-out songs, grouped into fifths by actual "
-           f"listeners (about {table['n'].iloc[0]} songs each). Lower is better.")
-    series = [("model", SPECTRO_COLOR, "Spectrograms"), ("baseline", BASELINE_COLOR, "Baseline (median guess)")]
+    header(fig, "The models help most for the least and most popular songs",
+           f"Relative error (log listeners) on {len(test):,} held-out songs, grouped into fifths by "
+           f"actual listeners (about {table['n'].iloc[0]} songs each). Lower is better.")
+    series = [("baseline", BASELINE_COLOR, "Baseline (median guess)"), ("spectrograms", SPECTRO_COLOR, "Spectrograms"),
+              ("metadata", META_COLOR, "Spectrograms + metadata")]
     legend(fig, [Patch(facecolor=c, alpha=0.9, label=name) for _, c, name in series], 0.82)
-    x, width, gap = np.arange(len(table)), 0.32, 0.04
+    x, width, gap = np.arange(len(table)), 0.24, 0.03
     ax.set_xlim(-0.6, len(table) - 0.4)
-    ax.set_ylim(0, table[["model", "baseline"]].max().max() * 1.15)
+    ax.set_ylim(0, table[[c for c, _, _ in series]].max().max() * 1.12)
     for k, (column, color, _) in enumerate(series):
-        offset = -width - gap / 2 if k == 0 else gap / 2
+        offset = (k - 1) * (width + gap) - width / 2
         for i, value in enumerate(table[column]):
             rounded_bar(ax, x[i] + offset, width, value, color)
-            ax.annotate(f"{value:.2f}", (x[i] + offset + width / 2, value), xytext=(0, 4),
-                        textcoords="offset points", ha="center", va="bottom", fontsize=11 * PX,
+            ax.annotate(f"{value:.0%}", (x[i] + offset + width / 2, value), xytext=(0, 4),
+                        textcoords="offset points", ha="center", va="bottom", fontsize=10 * PX,
                         fontweight="bold", color=INK)
     ax.set_xticks(x, table["label"])
     ax.tick_params(axis="x", colors=INK, labelsize=12 * PX)
-    ax.set_ylabel("Mean absolute error")
+    ax.yaxis.set_major_formatter(lambda v, _: f"{v:.0%}")
+    ax.set_ylabel("Relative error")
     ax.yaxis.grid(True, color=GRIDLINE, lw=0.8), ax.set_axisbelow(True)
-    save(fig, "mae_by_quintile.png")
+    save(fig, "error_by_quintile.png")
     return table
 
 
@@ -215,17 +226,19 @@ def main():
         pred = pd.read_csv(ROOT / f"results/model_a{suffix}_predictions.csv", dtype={"deezer_id": str})
         test = pred[pred["split"] == "test"]
         baseline = float(np.median(pred.loc[pred["split"] == "train", f"log_{target}"]))
-        mae = float((test[f"predicted_log_{target}"] - test[f"log_{target}"]).abs().mean())
-        baseline_mae = float((baseline - test[f"log_{target}"]).abs().mean())
+        y = test[f"log_{target}"]
         results[target] = (test, baseline)
-        predicted_vs_actual(test, baseline, mae, baseline_mae, target=target,
-                            path=f"predicted_vs_actual{suffix}.png")
+        predicted_vs_actual(test, baseline, percentage_error(y, test[f"predicted_log_{target}"]),
+                            percentage_error(y, baseline), target=target, path=f"predicted_vs_actual{suffix}.png")
 
     picks = spectrogram_examples(songs)
     one_song_spectrogram(songs)
-    table = mae_by_quintile(*results["listeners"])
+    # Spectrograms + metadata: the hidden-layer version (train_mlp_head.py), as in listeners_vs_plays.png.
+    with_metadata = pd.read_csv(ROOT / "results/mlp_predictions.csv", dtype={"deezer_id": str}).rename(
+        columns={"predicted_spectrograms_metadata": "predicted_log_listeners"})
+    table = error_by_quintile(*results["listeners"], with_metadata)
     print("Spectrogram examples:", "; ".join(f"{l}: {s['artist']} – {s['title']}" for l, s in picks))
-    print(table.round(2).to_string(index=False))
+    print(table.round(3).to_string(index=False))
     print(f"Saved 5 figures to {FIGURES.relative_to(ROOT)}/")
 
 
