@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Reproduce the full analysis and every figure, from the raw data to figures/.
+# Reproduce the full analysis and figures, from the raw data to results/ and figures/.
+# (The two top 10 tables in figures/ were made separately and aren't regenerated here.)
 #
 # Before running, follow data/README.md: download the Kaggle dataset, download
 # the CNN14 weights and set LASTFM_API_KEY. Every step resumes where it left
@@ -8,6 +9,11 @@
 #     bash reproduce.sh
 set -euo pipefail
 cd "$(dirname "$0")"
+
+# Use the project's virtual environment if there is one (see README).
+if [ -f .venv/bin/activate ]; then
+  source .venv/bin/activate
+fi
 
 if [ -z "${LASTFM_API_KEY:-}" ]; then
   echo "LASTFM_API_KEY is not set. See data/README.md." >&2
