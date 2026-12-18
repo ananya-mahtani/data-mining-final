@@ -46,17 +46,17 @@ def main():
     parser.add_argument("--workers", type=int, default=4)
     args = parser.parse_args()
     MELS.mkdir(parents=True, exist_ok=True)
-    todo = sorted(p for p in AUDIO.glob("*.mp3") if not (MELS / f"{p.stem}.npy").exists())
-    print(f"{len(todo):,} clips to convert", flush=True)
+    pending = sorted(p for p in AUDIO.glob("*.mp3") if not (MELS / f"{p.stem}.npy").exists())
+    print(f"{len(pending):,} clips to convert", flush=True)
     failed = []
     with ProcessPoolExecutor(args.workers) as pool:
-        for n, (name, problem) in enumerate(pool.map(convert, todo, chunksize=8), 1):
+        for n, (name, problem) in enumerate(pool.map(convert, pending, chunksize=8), 1):
             if problem:
                 failed.append(name)
                 print(f"  {name}: {problem}", flush=True)
             if n % 250 == 0:
-                print(f"{n:,}/{len(todo):,}", flush=True)
-    print(f"Done: {len(todo) - len(failed):,} converted, {len(failed):,} failed")
+                print(f"{n:,}/{len(pending):,}", flush=True)
+    print(f"Done: {len(pending) - len(failed):,} converted, {len(failed):,} failed")
 
 
 if __name__ == "__main__":

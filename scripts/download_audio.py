@@ -38,10 +38,10 @@ def main():
 
     AUDIO.mkdir(parents=True, exist_ok=True)
     ids = passing_songs(args.from_year)["deezer_id"].unique()
-    todo = [i for i in ids if not (AUDIO / f"{i}.mp3").exists()]
-    print(f"{len(ids):,} songs pass, {len(todo):,} still to download", flush=True)
+    pending = [i for i in ids if not (AUDIO / f"{i}.mp3").exists()]
+    print(f"{len(ids):,} songs pass, {len(pending):,} still to download", flush=True)
     client, failed = Client("Deezer", 0.25), 0
-    for n, song in enumerate(todo, 1):
+    for n, song in enumerate(pending, 1):
         try:
             preview = deezer_get(client, f"track/{song}").get("preview")  # saved links expire
             if not preview:
@@ -51,9 +51,9 @@ def main():
             failed += 1
             print(f"  {song}: {error}")
         if n % 100 == 0:
-            print(f"{n:,}/{len(todo):,}", flush=True)
-    print(f"Done: {len(todo) - failed:,} downloaded, {failed:,} failed")
-    if todo and failed == len(todo):
+            print(f"{n:,}/{len(pending):,}", flush=True)
+    print(f"Done: {len(pending) - failed:,} downloaded, {failed:,} failed")
+    if pending and failed == len(pending):
         sys.exit("Every download failed. Check the connection, then re-run.")
 
 
